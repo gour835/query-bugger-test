@@ -1,0 +1,13 @@
+name: test-check
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print environment
+        env:
+          GREETING: "hello"
+        run: |
+          echo "$GREETING"
