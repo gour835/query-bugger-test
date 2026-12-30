@@ -22,7 +22,7 @@ jobs:
         if: failure()
         shell: bash
         env:
-          WEBHOOK_URL: http://nextjs:8080/github/ci-errors
+          WEBHOOK_URL: http://autopilot:8080/github/ci-errors
           WEBHOOK_TOKEN: ${{ secrets.LOCAL_WEBHOOK_TOKEN }}
           INSTALL_OUTCOME: ${{ steps.install.outcome }}
         run: |
