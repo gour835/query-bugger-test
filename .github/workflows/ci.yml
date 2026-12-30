@@ -4,10 +4,56 @@ on:
 
 jobs:
   check:
-    runs-on: self-hosted
+    runs-on: [self-hosted, linux]
     steps:
-      - name: Print environment
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        id: install
+        continue-on-error: true
+        run: npm ci
+
+      - name: Fail job if install failed
+        if: steps.install.outcome == 'failure'
+        run: exit 1
+
+      - name: Report error to local app
+        if: failure()
+        shell: bash
         env:
-          GREETING: "hello"
+          WEBHOOK_URL: http://nextjs:8080/github/ci-errors
+          WEBHOOK_TOKEN: ${{ secrets.LOCAL_WEBHOOK_TOKEN }}
+          INSTALL_OUTCOME: ${{ steps.install.outcome }}
         run: |
-          echo "$GREETING"
+          node - <<'EOF'
+          const payload = {
+            repo: process.env.GITHUB_REPOSITORY,
+            run_id: process.env.GITHUB_RUN_ID,
+            branch: process.env.GITHUB_REF_NAME,
+            failed_step: process.env.GITHUB_ACTION,
+            install_outcome: process.env.INSTALL_OUTCOME,
+          };
+
+          fetch(process.env.WEBHOOK_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${process.env.WEBHOOK_TOKEN}`,
+            },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(10_000),
+          })
+            .then(async (res) => {
+              const body = await res.text();
+              if (!res.ok) throw new Error(`HTTP ${res.status}: ${body}`);
+              return res.status;
+            })
+            .then((status) => {
+              console.log("Webhook sent:", status);
+            })
+            .catch((err) => {
+              console.error("Failed to notify local app:", err);
+              process.exitCode = 1;
+            });
+          EOF
